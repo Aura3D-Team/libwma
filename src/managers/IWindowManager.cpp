@@ -20,6 +20,54 @@ u32 IWindowManager::displayRefreshHz() const noexcept
     return 0;
 }
 
+void IWindowManager::process(std::function<void()> &&actions)
+{
+    process(
+        [actions = std::move(actions)](const Frame &)
+        {
+            actions();
+        });
+}
+
+namespace
+{
+
+//! The Frame each iteration hands its callback, advanced at the iteration's start.
+class FrameState
+{
+  public:
+    explicit FrameState(IWindowManager &manager) noexcept : manager_(manager), resizes_(*manager.getWindowFlags())
+    {
+    }
+
+    const Frame &advance(FrameTimer::clock::time_point start) noexcept
+    {
+        if (count_ == 0)
+            first_ = start;
+        else
+            frame_.dt = std::chrono::duration<f32>(start - last_).count();
+        last_ = start;
+        frame_.time = std::chrono::duration<f64>(start - first_).count();
+        frame_.index = count_++;
+
+        const FramebufferSize size = manager_.getFramebufferSize();
+        const bool resized = resizes_.consume(*manager_.getWindowFlags());
+        frame_.resized =
+            frame_.index == 0 || resized || size.width != frame_.size.width || size.height != frame_.size.height;
+        frame_.size = size;
+        return frame_;
+    }
+
+  private:
+    IWindowManager &manager_;
+    ResizeWatch resizes_;
+    Frame frame_;
+    u64 count_ = 0;
+    FrameTimer::clock::time_point first_{}, last_{};
+};
+
+} // namespace
+
 #ifdef __EMSCRIPTEN__
 
 //! On the web a blocking while-loop starves the browser event loop; instead the
@@ -32,11 +80,12 @@ namespace
 struct WebLoopContext
 {
     IWindowManager *manager;
-    std::function<void()> actions;
+    std::function<void(const Frame &)> actions;
     FrameTimer timer;
+    FrameState frame;
 
-    WebLoopContext(IWindowManager *m, std::function<void()> &&a)
-        : manager(m), actions(std::move(a)), timer(*m->getWindowFlags())
+    WebLoopContext(IWindowManager *m, std::function<void(const Frame &)> &&a)
+        : manager(m), actions(std::move(a)), timer(*m->getWindowFlags()), frame(*m)
     {
     }
 };
@@ -54,13 +103,13 @@ void webLoopTick(void *userData)
 
     ctx->timer.beginFrame();
     ctx->manager->pollEvents();
-    ctx->actions();
+    ctx->actions(ctx->frame.advance(ctx->timer.frameStart()));
     ctx->timer.endFrame();
 }
 
 } // namespace
 
-void IWindowManager::process(std::function<void()> &&actions)
+void IWindowManager::process(std::function<void(const Frame &)> &&actions)
 {
     //! Heap-allocated so it outlives this call. simulate_infinite_loop=true keeps
     //! process() from returning (matching desktop's blocking semantics) so the
@@ -72,9 +121,10 @@ void IWindowManager::process(std::function<void()> &&actions)
 
 #else
 
-void IWindowManager::process(std::function<void()> &&actions)
+void IWindowManager::process(std::function<void(const Frame &)> &&actions)
 {
     FrameTimer timer(*getWindowFlags());
+    FrameState frame(*this);
     const WindowDetails &details = *getWindowDetails();
 
     //! The rate is read once and again only when the display changes. The rest is re-decided every frame: a
@@ -97,7 +147,7 @@ void IWindowManager::process(std::function<void()> &&actions)
         }
         timer.setTargetFPS(detail::effectiveTargetFPS(details, api, waits, refreshHz));
 
-        actions();
+        actions(frame.advance(timer.frameStart()));
         timer.endFrame();
     }
 }

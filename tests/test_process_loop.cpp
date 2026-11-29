@@ -61,6 +61,10 @@ class ScriptedWindow final : public wma::IWindowManager
     {
         return &flags_;
     }
+    void setWidth(int width) noexcept
+    {
+        details_.width = width;
+    }
     const wma::WindowDetails *getWindowDetails() noexcept override
     {
         return &details_;
@@ -127,6 +131,34 @@ int main()
             {
             });
         check(window.swaps == 0, "an idle callback leaves the window showing its last frame");
+    }
+    {
+        ScriptedWindow window{6};
+        std::vector<wma::Frame> frames;
+        window.process(
+            [&](const wma::Frame &frame)
+            {
+                frames.push_back(frame);
+                if (frame.index == 1)
+                    window.getWindowFlags()->markResized();
+                if (frame.index == 3)
+                    window.setWidth(1024);
+            });
+        bool counted = frames.size() == 6;
+        bool timed = frames.front().dt == 0.0f && frames.front().time == 0.0;
+        for (std::size_t i = 0; counted && i < frames.size(); ++i)
+        {
+            counted = counted && frames[i].index == i;
+            timed = timed && frames[i].dt >= 0.0f && (i == 0 || frames[i].time >= frames[i - 1].time);
+        }
+        check(counted, "a Frame callback sees each iteration's index, from 0");
+        check(timed, "dt is 0 on the first iteration, time never goes back");
+        check(frames.size() == 6 && frames[0].resized && !frames[1].resized && frames[2].resized &&
+                  !frames[3].resized && frames[4].resized && !frames[5].resized,
+              "resized on the first iteration, after markResized() and after a size change");
+        check(frames.size() == 6 && frames[0].size.width == 800 && frames[4].size.width == 1024 &&
+                  frames[4].aspect() == 1024.0f / 600.0f,
+              "size is the framebuffer size, aspect() its width / height");
     }
     return g_failures == 0 ? 0 : 1;
 }

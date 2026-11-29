@@ -2,6 +2,13 @@
 
 All notable changes to libwma are documented in this file.
 
+## [0.12.0]
+
+### Added
+
+- `process()` can hand its callback a `wma::Frame`: `dt` and `time` in seconds, the iteration `index`, the framebuffer `size` with `aspect()`, and `resized`, true on the first iteration and after a resize or size change. `process()` with a callback that takes nothing still works.
+- `FrameTimer::frameStart()`.
+
 ## [0.11.0]
 
 ### Added

@@ -8,6 +8,7 @@
 
 #include "audio/AudioTypes.hpp"
 #include "audio/IAudioDevice.hpp"
+#include "core/Frame.hpp"
 #include "core/Types.hpp"
 #include "core/WindowDetails.hpp"
 #include "core/WindowFlags.hpp"

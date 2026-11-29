@@ -41,6 +41,12 @@ class FrameTimer
         targetFrameTime_ = std::chrono::duration<f64, std::milli>(fps > 0 ? 1000.0 / fps : 0.0);
     }
 
+    //! When the current frame started: the last beginFrame().
+    [[nodiscard]] clock::time_point frameStart() const noexcept
+    {
+        return frameStart_;
+    }
+
     //! Mark the start of a frame. Call before polling/updating.
     void beginFrame() noexcept
     {

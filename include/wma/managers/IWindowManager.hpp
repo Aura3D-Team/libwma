@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/Frame.hpp"
 #include "../core/Types.hpp"
 #include "../core/WindowDetails.hpp"
 #include "../core/WindowFlags.hpp"
@@ -117,7 +118,18 @@ class IWindowManager
      * animation-frame loop and returns immediately (the callable and window
      * must outlive the loop). Implemented in terms of pollEvents()/
      * shouldClose(), so backends do not reimplement it.
+     *
+     * @code
+     * window->process([&](const wma::Frame &frame) {
+     *     if (frame.resized)
+     *         camera.setAspect(frame.aspect());
+     *     world.update(frame.dt);
+     * });
+     * @endcode
      */
+    void process(std::function<void(const Frame &)> &&actions);
+
+    //! process() for a callback that needs no Frame.
     void process(std::function<void()> &&actions);
 
     //! Pump the OS event queue once (non-blocking). Safe to call every frame.

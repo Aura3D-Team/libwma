@@ -32,16 +32,28 @@ time, see [portability.md](portability.md).
 ## Frame loop
 
 ```cpp
-wma::ResizeWatch resizes;                     // this reader's own view of the resize count
-
-window->process([&] {
-    auto* flags = window->getWindowFlags();   // deltaTime, fps, resizeCount, state (isFocused/isMinimized/isOccluded)
-
-    if (resizes.consume(*flags)) {
-        const auto* d = window->getWindowDetails();
-        resize(d->width, d->height);
-    }
+window->process([&](const wma::Frame &frame) {
+    if (frame.resized)                        // the first iteration, and after each resize
+        resize(frame.size.width, frame.size.height);
+    update(frame.dt);                         // seconds since the previous iteration
 });
+```
+
+| `wma::Frame` | |
+|---|---|
+| `dt` | Seconds between this iteration's start and the previous one's; 0 on the first. |
+| `time` | Seconds since `process()` started. |
+| `index` | Iterations since `process()` started, from 0. |
+| `size`, `aspect()` | `getFramebufferSize()` in pixels, and its width / height. |
+| `resized` | A resize since the previous iteration; true on the first. |
+
+A callback that takes nothing works too. Outside the callback, keep a
+`ResizeWatch`, this reader's own view of the resize count:
+
+```cpp
+wma::ResizeWatch resizes;
+if (resizes.consume(*window->getWindowFlags()))
+    relayout();
 ```
 
 `WindowFlags::resizeCount` only grows: a resize, maximize, restore, fullscreen

@@ -10,6 +10,7 @@ Platform windowing, input and audio. C++23, static library.
 | [input.md](input.md) | Keyboard, mouse, text input. |
 | [audio.md](audio.md) | Open a device, feed it samples. |
 | [portability.md](portability.md) | What a machine needs to run it, and how to ship a binary. |
+| [stability.md](stability.md) | What the version number promises from 1.0, and what is public API. |
 
 Everything public is behind `#include <wma/wma.hpp>` and lives in `namespace wma`.
 Backend headers (`SdlWindowManager.hpp`, …) are not in that umbrella on purpose —

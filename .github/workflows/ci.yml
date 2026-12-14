@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [main, develop]
 
 defaults:
   run:
@@ -101,6 +101,45 @@ jobs:
 
       - name: Run tests
         run: ctest --test-dir build/linux/release --output-on-failure
+
+  linux-sanitize-build:
+    # The tests under AddressSanitizer and UndefinedBehaviorSanitizer: test_listener_reentrancy, for one, only fails
+    # when a use-after-free is reported. https://clang.llvm.org/docs/AddressSanitizer.html
+    name: Linux ASan + UBSan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    container:
+      image: arthurrl/vulkan-dev:lts
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S . -B build/linux/sanitize -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined
+          -DWMA_BUILD_TESTS=ON
+          -DWMA_ENABLE_SDL=ON
+          -DWMA_ENABLE_X11=ON
+          -DWMA_ENABLE_WAYLAND=ON
+
+      - name: Build
+        run: cmake --build build/linux/sanitize --parallel
+
+      - name: Run tests
+        # Leaks are not checked: libX11, which GLFW loads, leaks its own at exit.
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build/linux/sanitize --output-on-failure
 
   backend-matrix-build:
     name: Build (${{ matrix.name }})

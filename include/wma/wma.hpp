@@ -40,7 +40,13 @@
 #define WMA_MINOR_VERSION WMA_VERSION_MINOR
 #define WMA_PATCH_VERSION WMA_VERSION_PATCH
 #define WMA_VERSION ((WMA_MAJOR_VERSION * 10000) + (WMA_MINOR_VERSION * 100) + WMA_PATCH_VERSION)
-#define WMA_VERSION_STRING_FULL INK_STR(WMA_MAJOR_VERSION) "." INK_STR(WMA_MINOR_VERSION) "." INK_STR(WMA_PATCH_VERSION)
+//! The pre-release part of VERSION with its dash ("-rc.1"), empty for a release.
+#ifndef WMA_VERSION_PRERELEASE
+#define WMA_VERSION_PRERELEASE ""
+#endif
+//! VERSION as written: "1.0.0", or "1.0.0-rc.1" for a pre-release. https://semver.org
+#define WMA_VERSION_STRING_FULL                                                                                        \
+    INK_STR(WMA_MAJOR_VERSION) "." INK_STR(WMA_MINOR_VERSION) "." INK_STR(WMA_PATCH_VERSION) WMA_VERSION_PRERELEASE
 
 namespace wma
 {

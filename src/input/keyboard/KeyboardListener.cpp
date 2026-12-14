@@ -269,8 +269,7 @@ void KeyboardListener::dispatchText(Codepoint codepoint)
     if (ctx >= textInputActions_.size()) [[unlikely]]
         return;
 
-    if (textInputActions_[ctx].valid())
-        textInputActions_[ctx](codepoint);
+    textInputActions_[ctx](codepoint);
 }
 
 void KeyboardListener::ensureContextCapacity(InputContextId context)

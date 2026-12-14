@@ -169,6 +169,11 @@ void SDLAudioDevice::fillStream(SDL_AudioStream *stream, int additionalBytes)
      */
     if (samplesWanted > _scratch.size()) [[unlikely]]
         samplesWanted = _scratch.size();
+    //! Whole frames only: a mix callback fills frames of channelCount samples, and a partial one handed to SDL would
+    //! start the next callback mid-frame, swapping the channels from then on.
+    samplesWanted -= samplesWanted % _config.channelCount;
+    if (samplesWanted == 0)
+        return;
 
     const std::span<f32> block{_scratch.data(), samplesWanted};
 

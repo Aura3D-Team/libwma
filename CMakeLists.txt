@@ -1,7 +1,18 @@
 cmake_minimum_required(VERSION 4.3.3)
 
+# VERSION is Semantic Versioning, which may carry a pre-release part (1.0.0-rc.1); CMake's versions are numbers only, so
+# project() gets the numbers and WMA_VERSION_STRING keeps the whole. https://semver.org/#spec-item-9
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" WMA_VERSION_STRING LIMIT_COUNT 1)
+string(STRIP "${WMA_VERSION_STRING}" WMA_VERSION_STRING)
+if(NOT WMA_VERSION_STRING MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-PRERELEASE, not '${WMA_VERSION_STRING}'")
+endif()
+set(WMA_VERSION "${CMAKE_MATCH_1}")
+set(WMA_PRERELEASE "${CMAKE_MATCH_2}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+
 project(wma
-VERSION 0.12.0
+VERSION ${WMA_VERSION}
 LANGUAGES C CXX
 )
 
@@ -151,6 +162,7 @@ target_compile_definitions(wma PUBLIC
     WMA_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     WMA_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     WMA_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    WMA_VERSION_PRERELEASE="${WMA_PRERELEASE}"
 )
 
 target_compile_features(wma

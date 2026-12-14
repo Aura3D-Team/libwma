@@ -58,6 +58,11 @@ add_executable(wma_test_mix_callback_slot test_mix_callback_slot.cpp)
 target_link_libraries(wma_test_mix_callback_slot PRIVATE wma)
 add_test(NAME wma_test_mix_callback_slot COMMAND wma_test_mix_callback_slot)
 
+# A handler that rebinds the listener calling it; meant to be run under AddressSanitizer.
+add_executable(wma_test_listener_reentrancy test_listener_reentrancy.cpp)
+target_link_libraries(wma_test_listener_reentrancy PRIVATE wma)
+add_test(NAME wma_test_listener_reentrancy COMMAND wma_test_listener_reentrancy)
+
 # Needs the Wayland backend's own header, which is deliberately outside
 # <wma/wma.hpp>. Compiles a keymap with xkbcommon and drives the listener
 # directly, so the translation is testable with no compositor and no seat.

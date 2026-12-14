@@ -405,11 +405,13 @@ void WaylandWindowManager::allocateShmBuffer(i32 width, i32 height)
 
     //! In 64 bits: a large window's buffers can pass 2 GiB, which a wl_shm pool, sized in an int32, cannot hold.
     //! https://wayland.app/protocols/wayland#wl_shm:request:create_pool
-    const i32 stride = width * 4;
-    const i64 bufferBytes64 = i64{stride} * height;
+    const i64 stride64 = i64{width} * 4;
+    const i64 bufferBytes64 = stride64 * height;
     const i64 totalBytes64 = bufferBytes64 * kShmBufferCount;
     if (totalBytes64 > std::numeric_limits<i32>::max())
         throw WMAException("Wayland software framebuffer too large for a wl_shm pool");
+    //! The pool fits an int32, so each of its parts does.
+    const auto stride = static_cast<i32>(stride64);
     const auto bufferBytes = static_cast<i32>(bufferBytes64);
     const auto totalBytes = static_cast<i32>(totalBytes64);
 
@@ -423,7 +425,9 @@ void WaylandWindowManager::allocateShmBuffer(i32 width, i32 height)
         ::close(fd);
         throw WMAException("Failed to mmap Wayland shm buffer");
     }
-    std::memset(mapped, 0, static_cast<usize>(totalBytes));
+    //! Not cleared: ftruncate() on the new memfd already reads as zeros, and writing them would commit every page
+    //! (about 100 MB per resize of a 4K window) before anything is drawn.
+    //! https://pubs.opengroup.org/onlinepubs/9799919799/functions/ftruncate.html
 
     wl_shm_pool *pool = wl_shm_create_pool(shm_, fd, totalBytes);
     ::close(fd);

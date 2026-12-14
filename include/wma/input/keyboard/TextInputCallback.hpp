@@ -1,9 +1,7 @@
 #ifndef WMA_INPUT_TEXT_INPUT_CALLBACK_HPP
 #define WMA_INPUT_TEXT_INPUT_CALLBACK_HPP
 
-#include <memory>
-
-#include "wma/core/Types.hpp"
+#include "wma/input/InputCallback.hpp"
 #include "wma/input/keyboard/KeyTypes.hpp"
 
 namespace wma
@@ -19,37 +17,8 @@ namespace wma
  * sequence is several key events and one character. A text field must consume
  * this stream, never the key stream, or it would be wrong on every non-US
  * layout.
- *
- * Follows @ref InputCallback's representation: a raw function pointer plus
- * userdata on the fast path, with capturing lambdas kept alive in storage_.
  */
-struct TextInputCallback
-{
-    using Fn = void (*)(void *, Codepoint);
-
-    Fn fn = nullptr;
-    void *data = nullptr;
-    std::shared_ptr<void> storage_;
-
-    constexpr TextInputCallback() = default;
-
-    TextInputCallback(Fn callback, void *userData) noexcept : fn(callback), data(userData)
-    {
-    }
-
-    void operator()(Codepoint codepoint) const noexcept(false)
-    {
-        if (fn) [[likely]]
-            fn(data, codepoint);
-    }
-
-    [[nodiscard]] bool valid() const noexcept
-    {
-        return fn != nullptr;
-    }
-
-    static TextInputCallback from(wma::move_only_function<void(Codepoint)> callback);
-};
+using TextInputCallback = BasicInputCallback<Codepoint>;
 
 } // namespace wma
 

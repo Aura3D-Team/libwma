@@ -112,9 +112,7 @@ void TouchListener::dispatchDown(const WMATouchPoint &point)
     const InputContextId ctx = contexts_.resolved();
     if (ctx >= downActions_.size()) [[unlikely]]
         return;
-    //! A copy is called: the handler may replace its own binding, and the copy keeps the closure alive meanwhile.
-    if (const TouchInputCallback callback = downActions_[ctx]; callback.valid())
-        callback(point);
+    downActions_[ctx](point);
 }
 
 void TouchListener::dispatchMove(const WMATouchPoint &point)
@@ -122,9 +120,7 @@ void TouchListener::dispatchMove(const WMATouchPoint &point)
     const InputContextId ctx = contexts_.resolved();
     if (ctx >= moveActions_.size()) [[unlikely]]
         return;
-    //! A copy is called: the handler may replace its own binding, and the copy keeps the closure alive meanwhile.
-    if (const TouchInputCallback callback = moveActions_[ctx]; callback.valid())
-        callback(point);
+    moveActions_[ctx](point);
 }
 
 void TouchListener::dispatchUp(const WMATouchPoint &point)
@@ -132,9 +128,7 @@ void TouchListener::dispatchUp(const WMATouchPoint &point)
     const InputContextId ctx = contexts_.resolved();
     if (ctx >= upActions_.size()) [[unlikely]]
         return;
-    //! A copy is called: the handler may replace its own binding, and the copy keeps the closure alive meanwhile.
-    if (const TouchInputCallback callback = upActions_[ctx]; callback.valid())
-        callback(point);
+    upActions_[ctx](point);
 }
 
 void TouchListener::ensureContextCapacity(InputContextId context)

@@ -221,12 +221,18 @@ void KeyboardListener::dispatchKeyPress(Key key, bool repeat)
      * held. Callers that do want repeat (text editing) read the key-event
      * stream below, which reports it faithfully.
      */
+    //! A copy is called, not the stored callback: the handler may replace or clear its own binding (a menu opening
+    //! on this very input), and the copy's reference keeps the closure alive until it returns.
     if (!repeat)
-        keyBindings_[ctx][static_cast<usize>(k)].executePress();
+    {
+        const KeyAction action = keyBindings_[ctx][static_cast<usize>(k)];
+        action.executePress();
+    }
 
     if (ctx < keyEventActions_.size() && keyEventActions_[ctx].valid())
     {
-        keyEventActions_[ctx](WMAKeyEvent{key, repeat ? KeyState::Repeat : KeyState::Pressed, modifiers()});
+        const KeyEventCallback callback = keyEventActions_[ctx];
+        callback(WMAKeyEvent{key, repeat ? KeyState::Repeat : KeyState::Pressed, modifiers()});
     }
 }
 
@@ -244,10 +250,17 @@ void KeyboardListener::dispatchKeyRelease(Key key)
     if (ctx >= keyBindings_.size()) [[unlikely]]
         return;
 
-    keyBindings_[ctx][static_cast<usize>(k)].executeRelease();
+    //! A copy is called; see dispatchKeyPress().
+    {
+        const KeyAction action = keyBindings_[ctx][static_cast<usize>(k)];
+        action.executeRelease();
+    }
 
     if (ctx < keyEventActions_.size() && keyEventActions_[ctx].valid())
-        keyEventActions_[ctx](WMAKeyEvent{key, KeyState::Released, modifiers()});
+    {
+        const KeyEventCallback callback = keyEventActions_[ctx];
+        callback(WMAKeyEvent{key, KeyState::Released, modifiers()});
+    }
 }
 
 void KeyboardListener::dispatchText(Codepoint codepoint)
@@ -269,8 +282,9 @@ void KeyboardListener::dispatchText(Codepoint codepoint)
     if (ctx >= textInputActions_.size()) [[unlikely]]
         return;
 
-    if (textInputActions_[ctx].valid())
-        textInputActions_[ctx](codepoint);
+    //! A copy is called; see dispatchKeyPress().
+    if (const TextInputCallback callback = textInputActions_[ctx]; callback.valid())
+        callback(codepoint);
 }
 
 void KeyboardListener::ensureContextCapacity(InputContextId context)

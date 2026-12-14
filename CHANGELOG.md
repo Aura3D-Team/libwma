@@ -2,6 +2,31 @@
 
 All notable changes to libwma are documented in this file.
 
+## [1.0.0-rc.1]
+
+The first release candidate of 1.0. Its API is 0.12.0's, unchanged: from 1.0.0 on it follows Semantic Versioning, as
+[docs/stability.md](docs/stability.md) describes. Aura3D 1.0 requires it.
+
+### Added
+
+- `docs/stability.md`: what the version number promises, what is public API, and how deprecation works.
+- `VERSION` may carry a pre-release part (`1.0.0-rc.1`); `WMA_VERSION_PRERELEASE` holds it (`"-rc.1"`, empty for a
+  release) next to `WMA_VERSION_MAJOR`, `_MINOR` and `_PATCH`.
+
+### Changed
+
+- The version comes from `VERSION` alone; `CMakeLists.txt` no longer repeats it.
+- `FrameTimer`'s constants are `wma::detail::kMinFrameMilliseconds` and `kSpinBeforeDeadline`; the `LIMIT_TARGET_FPS_TOLERANCE` and `LIMIT_SPIN_LOOP_DURATION` macros are gone, and the include guard is `WMA_CORE_FRAME_TIMER_HPP`.
+- `WMA_VERSION_STRING_FULL` carries the pre-release part (`"1.0.0-rc.1"`).
+
+### Fixed
+
+- A key, mouse, touch or text handler that replaced or cleared its own binding ran on freed memory (a menu opening on the key that opens it, say). The listeners call a copy, which keeps the handler alive until it returns. `test_listener_reentrancy` covers it under AddressSanitizer.
+- `FrameTimer` spun for 2 µs before a frame's deadline where 2 ms was meant, so every capped frame ended on a late `sleep_for()`: 59.78 fps for a 60 fps cap. It now spins the last 100 µs: 59.99 fps for 0.3% of a core, where 2 ms cost 11.7%.
+- Wayland: a software framebuffer that could not be allocated during a resize threw through libwayland's dispatch. It is logged, and drawing waits for the next configure. Its size is computed in 64 bits, so a window too large for a `wl_shm` pool is refused instead of overflowing.
+- ALSA: a write that took part of a period dropped the rest of it.
+- SDL3 audio: a request for part of a frame would start the next mix mid-frame and swap the channels from then on.
+
 ## [0.12.0]
 
 ### Added

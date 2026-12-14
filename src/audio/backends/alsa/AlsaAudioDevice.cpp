@@ -269,23 +269,35 @@ void AlsaAudioDevice::writerLoop(const std::stop_token &stopToken)
         //! handing ALSA stale contents would replay the previous period.
         _mixCallback.invoke(block);
 
-        snd_pcm_sframes_t written = snd_pcm_writei(_pcm, block.data(), periodFrames);
-
-        if (written < 0)
+        //! A blocking write can still take fewer frames than given (a signal, a stream recovered mid-period); the rest
+        //! goes after it, or that part of the period would be dropped and click.
+        //! https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html#gabc748a500743713eafa960c7d104ca6f
+        snd_pcm_uframes_t offset = 0;
+        bool failed = false;
+        while (offset < periodFrames && !stopToken.stop_requested())
         {
+            snd_pcm_sframes_t written =
+                snd_pcm_writei(_pcm, block.data() + offset * _config.channelCount, periodFrames - offset);
+            if (written >= 0)
+            {
+                offset += static_cast<snd_pcm_uframes_t>(written);
+                continue;
+            }
             //! -EPIPE is an underrun: the mix took longer than a period and the
             //! hardware ran dry. Recoverable, and normal under load, so the
             //! stream is restarted rather than abandoned. The `1` suppresses
             //! ALSA's own message -- a burst of underruns would otherwise
             //! flood the log with the very stalls it is reporting.
             written = snd_pcm_recover(_pcm, static_cast<int>(written), 1);
-
             if (written < 0)
             {
                 INK_WARN << "[wma] ALSA write failed unrecoverably: " << snd_strerror(static_cast<int>(written));
+                failed = true;
                 break;
             }
         }
+        if (failed)
+            break;
     }
 
     _running.store(false, std::memory_order_release);

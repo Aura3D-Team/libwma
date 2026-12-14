@@ -222,7 +222,10 @@ void MouseListener::dispatchButtonPress(i32 button)
     if (ctx >= buttonBindings_.size()) [[unlikely]]
         return;
 
-    buttonBindings_[ctx][static_cast<usize>(button)].executePress();
+    //! A copy is called, not the stored callback: the handler may replace or clear its own binding (a menu opening
+    //! on this very input), and the copy's reference keeps the closure alive until it returns.
+    const MouseAction action = buttonBindings_[ctx][static_cast<usize>(button)];
+    action.executePress();
 }
 
 void MouseListener::dispatchButtonRelease(i32 button)
@@ -236,7 +239,9 @@ void MouseListener::dispatchButtonRelease(i32 button)
     if (ctx >= buttonBindings_.size()) [[unlikely]]
         return;
 
-    buttonBindings_[ctx][static_cast<usize>(button)].executeRelease();
+    //! A copy is called; see dispatchButtonPress().
+    const MouseAction action = buttonBindings_[ctx][static_cast<usize>(button)];
+    action.executeRelease();
 }
 
 void MouseListener::dispatchMove(const WMAMousePosition &position)
@@ -244,7 +249,9 @@ void MouseListener::dispatchMove(const WMAMousePosition &position)
     const InputContextId ctx = contexts_.resolved();
     if (ctx >= moveActions_.size()) [[unlikely]]
         return;
-    moveActions_[ctx].executeMove(position);
+    //! A copy is called; see dispatchButtonPress().
+    const MouseAction action = moveActions_[ctx];
+    action.executeMove(position);
 }
 
 WMAMouseScroll MouseListener::consumeScrollDelta() noexcept
@@ -264,7 +271,9 @@ void MouseListener::dispatchScroll(const WMAMouseScroll &scroll)
     const InputContextId ctx = contexts_.resolved();
     if (ctx >= scrollActions_.size()) [[unlikely]]
         return;
-    scrollActions_[ctx].executeScroll(scroll);
+    //! A copy is called; see dispatchButtonPress().
+    const MouseAction action = scrollActions_[ctx];
+    action.executeScroll(scroll);
 }
 
 void MouseListener::ensureContextCapacity(InputContextId context)

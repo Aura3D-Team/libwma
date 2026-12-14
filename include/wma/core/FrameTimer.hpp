@@ -1,5 +1,5 @@
-#ifndef FRAMETIMER_H
-#define FRAMETIMER_H
+#ifndef WMA_CORE_FRAME_TIMER_HPP
+#define WMA_CORE_FRAME_TIMER_HPP
 
 #include <algorithm>
 #include <chrono>
@@ -11,13 +11,21 @@
 
 #include "WindowFlags.hpp"
 
-//! Clamp for the smallest measurable frame time (ms) so 1000/dt never divides by 0.
-#define LIMIT_TARGET_FPS_TOLERANCE 1e-5
-//! When within this many ms of the target, stop sleeping and busy-spin for accuracy.
-#define LIMIT_SPIN_LOOP_DURATION 2e-3
-
 namespace wma
 {
+
+namespace detail
+{
+//! The smallest frame time recorded, in milliseconds, so that 1000 / deltaTime never divides by zero.
+inline constexpr f64 kMinFrameMilliseconds = 1e-5;
+/**
+ * The last stretch before a frame's deadline is spun rather than slept: sleep_for() wakes late (tens of microseconds
+ * on Linux), and every late wake-up lengthens the frame. Measured at a 60 fps cap: no spin ran at 59.78 fps, 100 us
+ * at 59.99 fps for 0.3% of a core, 2 ms at 60.00 fps for 11.7%. 100 us is that knee.
+ * https://en.cppreference.com/w/cpp/thread/sleep_for
+ */
+inline constexpr std::chrono::duration<f64, std::milli> kSpinBeforeDeadline = std::chrono::microseconds{100};
+} // namespace detail
 
 /**
  * @brief Measures per-frame delta time / FPS and (on desktop) paces the loop.
@@ -59,7 +67,7 @@ class FrameTimer
         std::chrono::duration<f64, std::milli> elapsed = frameStart_ - lastFrameStart_;
 
         // Instantaneous delta time (needed every frame for physics/movement)
-        windowFlags_.deltaTime = std::max(elapsed.count(), LIMIT_TARGET_FPS_TOLERANCE);
+        windowFlags_.deltaTime = std::max(elapsed.count(), detail::kMinFrameMilliseconds);
         lastFrameStart_ = frameStart_;
 
         // Accumulate for smoothed FPS (updates every 500ms)
@@ -85,8 +93,8 @@ class FrameTimer
 
         std::chrono::duration<f64, std::milli> remaining = targetFrameTime_ - (clock::now() - frameStart_);
 
-        if (remaining.count() > LIMIT_SPIN_LOOP_DURATION)
-            std::this_thread::sleep_for(remaining - std::chrono::duration<f64, std::milli>(LIMIT_SPIN_LOOP_DURATION));
+        if (remaining > detail::kSpinBeforeDeadline)
+            std::this_thread::sleep_for(remaining - detail::kSpinBeforeDeadline);
 
         while ((clock::now() - frameStart_) < targetFrameTime_)
         {
@@ -108,4 +116,4 @@ class FrameTimer
 
 } // namespace wma
 
-#endif // FRAMETIMER_H
+#endif // WMA_CORE_FRAME_TIMER_HPP

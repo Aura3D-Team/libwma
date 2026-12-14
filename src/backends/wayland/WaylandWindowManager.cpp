@@ -12,11 +12,14 @@
 #include "wma/backends/wayland/protocols/relative-pointer-unstable-v1-client-protocol.h"
 #include "wma/exceptions/WMAException.hpp"
 
+#include <ink/Inkogger.h>
+
 #include <chrono>
 
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <limits>
 #include <poll.h>
 #include <span>
 #include <sys/mman.h>
@@ -400,9 +403,15 @@ void WaylandWindowManager::allocateShmBuffer(i32 width, i32 height)
     if (!shm_ || width <= 0 || height <= 0)
         return;
 
+    //! In 64 bits: a large window's buffers can pass 2 GiB, which a wl_shm pool, sized in an int32, cannot hold.
+    //! https://wayland.app/protocols/wayland#wl_shm:request:create_pool
     const i32 stride = width * 4;
-    const i32 bufferBytes = stride * height;
-    const i32 totalBytes = bufferBytes * kShmBufferCount;
+    const i64 bufferBytes64 = i64{stride} * height;
+    const i64 totalBytes64 = bufferBytes64 * kShmBufferCount;
+    if (totalBytes64 > std::numeric_limits<i32>::max())
+        throw WMAException("Wayland software framebuffer too large for a wl_shm pool");
+    const auto bufferBytes = static_cast<i32>(bufferBytes64);
+    const auto totalBytes = static_cast<i32>(totalBytes64);
 
     int fd = createAnonymousFile(totalBytes);
     if (fd < 0)
@@ -1140,8 +1149,21 @@ void WaylandWindowManager::handleXdgSurfaceConfigure(void *data, xdg_surface *xd
         manager->windowDetails_.height = height;
         manager->windowFlags_.markResized();
 
+        //! Inside libwayland's dispatch, so nothing may be thrown from here: unwinding through its C frames leaves the
+        //! connection in an undefined state. Without a buffer lockFramebuffer() returns none, and drawing waits for
+        //! the next configure.
         if (manager->graphicsAPI_ == GraphicsAPI::CPU)
-            manager->allocateShmBuffer(width, height);
+        {
+            try
+            {
+                manager->allocateShmBuffer(width, height);
+            }
+            catch (const std::exception &error)
+            {
+                INK_ERROR << "[wma] Wayland: no software framebuffer at " << width << "x" << height << ": "
+                          << error.what();
+            }
+        }
 
 #ifdef WMA_WAYLAND_HAS_GL
         if (manager->graphicsAPI_ == GraphicsAPI::OpenGL && manager->eglWindow_)
